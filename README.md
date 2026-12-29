@@ -4,6 +4,10 @@ A 20% tile cloud filter admitted a scene that covered an entire 1 km square near
 
 This example reads the **20 m Sentinel-2 L2A scene classification layer (SCL)** directly from public Cloud Optimized GeoTIFFs. It compares four real observations. No key, account or download of an entire tile is needed.
 
+**[Run the latest clear scene notebook](latest-clear-scene.ipynb)** · [Open in Colab](https://colab.research.google.com/github/A5omics/sentinel-2-field-cloud-mask/blob/main/latest-clear-scene.ipynb)
+
+Change the field threshold from 80% to 65% and see when a tile filter costs ten days. The notebook replays five recorded California passes using only Python’s standard library. You can read the saved results on GitHub or run the notebook locally in Jupyter. The Rasterio example below reads the original pixels.
+
 ## Reproduce both cases
 
 From a checkout of this repository, use a Python 3.12 virtual environment.
