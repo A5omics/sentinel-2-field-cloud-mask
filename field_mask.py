@@ -59,8 +59,9 @@ def summarize(counts, minimum=90):
     if not 0 <= minimum <= 100:
         raise ValueError("Minimum must be between 0 and 100")
     clear, total = sum(counts[4:7]), sum(counts)
-    return {"clear": clear, "total": total, "clear_pct": clear * 100 / total,
-            "passes": clear > 0 and clear * 100 >= minimum * total}
+    share = clear * 100 / total
+    return {"clear": clear, "total": total, "clear_pct": share,
+            "passes": clear > 0 and share >= minimum}
 
 
 def inspect_scene(item_id, site, minimum=90):

@@ -19,3 +19,10 @@ class FieldTest(unittest.TestCase):
         self.assertFalse(summarize([0] * 8 + [2260, 240, 0, 0], 0)["passes"])
         with self.assertRaises(ValueError):
             summarize([0] * 12)
+
+    def test_exact_decimal_cutoffs(self):
+        for clear, total, cutoff in [(56, 625, 8.96), (2251, 2500, 90.04)]:
+            counts = [0] * 12
+            counts[4], counts[9] = clear, total - clear
+            self.assertTrue(summarize(counts, cutoff)["passes"])
+            self.assertFalse(summarize(counts, cutoff + 1e-10)["passes"])
