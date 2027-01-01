@@ -29,6 +29,19 @@ python field_mask.py
 
 All four acquisitions are from December 2026. The dates are fixed so that the comparison remains reproducible as new scenes arrive. Public archives can move or change.
 
+## Check your own GeoJSON field from the command line
+
+With the environment above, try the California triangle at 80% clear.
+
+```sh
+python -c 'import json, field_mask; print(json.dumps(field_mask.FIELD))' > california.geojson
+python field_mask.py --field california.geojson --item S2C_10SGF_20261216_0_L2A --minimum 80
+```
+
+The JSON result includes 143 clear cells out of 174, a true `passes` flag, class counts and the source link. Try 90 instead and the same scene fails. A completed check exits successfully in either case. Use `passes` for the decision.
+
+For your own site, replace both the file and the item ID. Supply a valid WGS84 Polygon, Feature or one-feature FeatureCollection up to 64 KiB. Use one closed ring of 3–32 vertices without holes or self-intersections. Validate topology in your GIS first. The script drops properties and keeps the geometry local. The chosen scene must cover the field. If you need to find a date first, [try the recent scene search](#find-a-recent-pass).
+
 ## Change the field or the cutoff
 
 Use a valid small GeoJSON Polygon geometry with longitude first. Choose an [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) item covering the whole polygon. For a square, pass a `(longitude, latitude)` tuple and the example will snap the center to the nearest 20 m grid intersection.

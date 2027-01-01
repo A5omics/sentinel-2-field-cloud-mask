@@ -1,7 +1,10 @@
 """Offline checks. Run python -m unittest in the example directory."""
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from field_mask import summarize
+from field_mask import FIELD, read_field, summarize
 
 
 class FieldTest(unittest.TestCase):
@@ -26,3 +29,21 @@ class FieldTest(unittest.TestCase):
             counts[4], counts[9] = clear, total - clear
             self.assertTrue(summarize(counts, cutoff)["passes"])
             self.assertFalse(summarize(counts, cutoff + 1e-10)["passes"])
+
+    def test_local_field(self):
+        feature = {"type": "Feature", "geometry": FIELD, "properties": {"name": "private"}}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "site.geojson"
+            for obj in [FIELD, feature, {"type": "FeatureCollection", "features": [feature]}]:
+                path.write_text(json.dumps(obj))
+                self.assertEqual(read_field(path), FIELD)
+            for obj in [None, {"type": "FeatureCollection", "features": [feature, feature]},
+                        dict(FIELD, coordinates=FIELD["coordinates"] * 2),
+                        dict(FIELD, coordinates=[[[0, 0], [True, 1], [1, 0], [0, 0]]]),
+                        dict(FIELD, coordinates=[FIELD["coordinates"][0][:-1]])]:
+                path.write_text(json.dumps(obj))
+                with self.assertRaises(ValueError):
+                    read_field(path)
+            path.write_bytes(b" " * 65537)
+            with self.assertRaisesRegex(ValueError, "64 KiB"):
+                read_field(path)

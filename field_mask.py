@@ -1,4 +1,5 @@
 """Compare whole-tile cloud cover with a local Sentinel-2 L2A scene classification."""
+import argparse
 import json
 import re
 from urllib.request import urlopen
@@ -82,7 +83,60 @@ def inspect_scene(item_id, site, minimum=90):
             "class_counts": counts, **summarize(counts, minimum)}
 
 
-if __name__ == "__main__":
+def read_field(path):
+    """Read one small local geometry, discarding Feature metadata before projection."""
+    with open(path, "rb") as src:
+        raw = src.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("Use one GeoJSON field up to 64 KiB")
+    obj = json.loads(raw)
+    if isinstance(obj, dict) and obj.get("type") == "FeatureCollection":
+        features = obj.get("features")
+        if not isinstance(features, list) or len(features) != 1:
+            raise ValueError("Select one Feature before running the check")
+        obj = features[0]
+    if isinstance(obj, dict) and obj.get("type") == "Feature":
+        obj = obj.get("geometry")
+    if not isinstance(obj, dict) or obj.get("type") != "Polygon":
+        raise ValueError("Use one GeoJSON Polygon")
+    rings = obj.get("coordinates")
+    if not isinstance(rings, list) or len(rings) != 1:
+        raise ValueError("Expected one exterior ring without holes")
+    ring = rings[0]
+    if not isinstance(ring, list) or not 4 <= len(ring) <= 33 or ring[0] != ring[-1]:
+        raise ValueError("Close the ring and use 3 to 32 vertices")
+    for pair in ring:
+        if (not isinstance(pair, list) or len(pair) != 2
+                or any(type(n) not in (int, float) for n in pair)
+                or not (-180 <= pair[0] <= 180 and -90 <= pair[1] <= 90)):
+            raise ValueError("Expected WGS84 longitude and latitude pairs")
+    return {"type": "Polygon", "coordinates": rings}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--field", help="Local WGS84 GeoJSON file")
+    parser.add_argument("--item", help="Earth Search Sentinel-2 L2A item ID")
+    parser.add_argument("--minimum", type=float, help="Minimum clear percentage (default 90)")
+    args = parser.parse_args()
+    if any(x is not None for x in (args.field, args.item, args.minimum)):
+        if not args.field or not args.item:
+            parser.error("Supply --field and --item together")
+        cutoff = 90 if args.minimum is None else args.minimum
+        if not 0 <= cutoff <= 100:
+            parser.error("Use a minimum from 0 to 100")
+        try:
+            result = inspect_scene(args.item, read_field(args.field), cutoff)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        result["minimum"] = cutoff
+        result["source"] = CATALOG + args.item
+        year = args.item.split("_")[2][:4]
+        result["attribution"] = f"Contains modified Copernicus Sentinel data ({year})."
+        print(json.dumps(result))
+        return
+
+
     print("Earth Search item          tile cloud   local clear    clear %    >=90%")
     for scene, location in EXAMPLES:
         result = inspect_scene(scene, location)
@@ -91,3 +145,7 @@ if __name__ == "__main__":
         print(f"{scene:27} {result['tile_cloud_pct']:8.2f}%   {fraction:>11}   "
               f"{result['clear_pct']:7.2f}%    {decision}")
     print("Contains modified Copernicus Sentinel data (2026).")
+
+
+if __name__ == "__main__":
+    main()
